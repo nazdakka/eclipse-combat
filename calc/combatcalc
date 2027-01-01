@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rift battle calculator</title>
+<meta name="claude:search" content="A battle odds calculator for the board game Eclipse: Second Dawn for the Galaxy, with Rift Cannons, missiles, mixed fleets and NPC ships. Set up an attacker and a defender with steppers and see win chances, ship survival and what each tactical choice is worth. Deep violet result band over two tinted fleet panels. Also known as an Eclipse combat simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#150a22);--ink:light-dark(#1d0f2e,#f1eaf8);--dim:light-dark(#5f5070,#b9a9cc);--line:light-dark(#d9cfe4,#44305c);--card:light-dark(#fff,#21122f);--A:light-dark(#ffe4de,#3a1520);--D:light-dark(#dcf1fb,#0f2a3d);--band:#35105f;--a:#ff7a63;--d:#6fd0ff;--rift:#b47cff;--go:light-dark(#6a22c4,#c9a0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:26px;line-height:1.1}h3{font-size:19px}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}:focus-visible{outline:3px solid var(--rift);outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding-inline:16px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--band);color:#fff;padding-block:20px 24px}#top h1{font-size:22px;font-weight:600}
+#top .row button{background:none;border-color:#ffffff55;color:#fff}
+#bar{position:sticky;top:0;z-index:5;background:var(--band);color:#fff;padding-block:10px 14px}
+.odds{display:flex;justify-content:space-between;align-items:end;gap:12px}.odds b{font-size:clamp(38px,9vw,64px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.odds span{display:block;font-size:15px}.odds div+div{text-align:right}
+.seg{display:flex;height:18px;border-radius:9px;overflow:hidden;background:#ffffff22;margin-top:8px}.seg i{transition:width .25s}
+.fl{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding-top:14px}.fl>div+div{text-align:right}.fl .ships{display:flex;flex-wrap:wrap;gap:6px 12px}.fl>div+div .ships{justify-content:end}
+.sh{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}.sh svg{display:block;margin:auto;height:44px}
+#say{font-size:15px;color:#e3d3f7;min-height:1.5em;padding-top:10px}
+</style>
+<header id="top"><div class="w row" style="justify-content:space-between"><h1>Rift battle calculator</h1><div class="row"><button id="undo">Undo</button><button id="swap">Swap sides</button><button id="reset">Example</button></div></div></header>
+<div id="bar"><div class="w"><div class="odds" aria-live="polite"><div><span>Attacker wins</span><b id="pa" style="color:var(--a)">…</b></div><div><span>Defender wins</span><b id="pd" style="color:var(--d)">…</b></div></div><div class="seg" id="seg" aria-hidden="true"></div></div></div>
+<div style="background:var(--band);color:#fff;padding-bottom:26px"><div class="w"><p id="say"></p><div class="fl"><div><div class="ships" id="la"></div></div><div><div class="ships" id="ld"></div></div></div><p style="font-size:14px;color:#cdb9e6;padding-top:12px">Under each ship: the chance that at least that many of its type survive.</p></div></div>
+<style>
+#fleets{display:grid}@media(min-width:820px){#fleets{grid-template-columns:1fr 1fr}}
+.side{padding:24px max(16px,2vw) 32px}.side:first-child{background:var(--A)}.side:last-child{background:var(--D)}
+.side>.row{margin-top:12px}.ship{background:var(--card);border-radius:14px;padding:14px;margin-top:14px}
+.ship header{display:flex;align-items:center;gap:10px}.ship header h3{flex:1}.ship header svg{height:34px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px 14px;margin-top:12px}
+.st>span{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--dim)}.st>div{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px}
+.st button{border:0;background:none;width:44px;padding:0;font-size:22px;flex:none}.st output{flex:1;text-align:center;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.st.on>div{border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go)}
+.die{width:16px;height:16px;border-radius:4px;flex:none}.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}.ck input{width:22px;height:22px;accent-color:var(--go);flex:none}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;margin-top:6px}summary::before{content:"+";width:20px}details[open]>summary::before{content:"–"}
+</style>
+<main id="fleets"><section class="side" id="sa"></section><section class="side" id="sd"></section></main>
+<style>
+#worth{padding-block:34px 10px}.br{display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:4px 12px;align-items:center;margin-top:14px}.br p{grid-column:1/-1;font-size:15px}
+.br div{height:22px;background:var(--line);border-radius:6px;overflow:hidden}.br i{display:block;height:100%}.br b{text-align:right;font-variant-numeric:tabular-nums}
+#notes{display:grid;gap:22px 36px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));padding-block:26px 48px}#notes p{margin-top:6px;max-width:68ch}
+</style>
+<section class="w" id="worth"><h2>What the choices are worth</h2><p id="wn" style="max-width:68ch;margin-top:8px"></p><div id="wb"></div></section>
+<section class="w" id="notes">
+<div><h3>Where backfire goes</h3><p>You don’t get to choose. Backfire hits only your ships that carry Rift Cannons. It destroys the largest it can; if it can’t destroy any, it all goes on one ship of the largest type. You can’t spread it out. Between ships of the same type, the most damaged one takes it. Ships without Rift Cannons are never hit.</p></div>
+<div><h3>Where your hits go</h3><p>This is your choice. “Best play” checks every legal split of the dice, looking ahead to the end of the battle. It picks the one with the biggest gap between winning and losing, counting mutual destruction as neutral. NPCs follow the same order as backfire: largest ship first, most damaged within a type.</p></div>
+<div><h3>Rift die</h3><p>3 damage and 1 to yourself; 2 damage; 1 damage; 1 to yourself; two blanks. Computers and shields do nothing. No Rift die can be split between targets.</p></div>
+<div><h3>What’s left out</h3><p>Retreats, reputation tiles and damage to population. Starbases count as bigger than interceptors and smaller than cruisers, which the rulebook doesn’t spell out. Check NPC stats against your own tiles.</p></div>
+</section>
+<script id="eng">
+// Battle engine. Exact dynamic programme over every damage state, with a dice-rolling fallback.
+// Side: {g:[{type,n,init,hull,comp,shield,c:[y,o,b,r,rift],m:[y,o,b,r]}], aim:'best'|'rule', split:bool, free:bool}
+const SIZE = { int: 1, sba: 2, cru: 3, dre: 4, npc: 5 };
+const RIFT = [[3, 1], [2, 0], [1, 0], [0, 1], [0, 0], [0, 0]]; // [damage to enemy, damage to self]
+const hits = (face, comp, shield) => face === 6 || (face !== 1 && face + comp - shield >= 6);
+
+// Firing order: missiles then cannons, by initiative; defender first on ties.
+function turnsOf(sides) {
+  const all = [];
+  sides.forEach((s, si) => s.g.forEach((g, gi) => all.push({ s: si, g: gi, init: g.init })));
+  all.sort((a, b) => b.init - a.init || b.s - a.s || a.g - b.g);
+  const has = k => t => sides[t.s].g[t.g][k].some(x => x > 0);
+  return { mis: all.filter(has('m')), can: all.filter(has('c')) };
+}
+
+function buildSide(side) {
+  const groups = side.g.map(g => {
+    const top = g.hull + 1, list = [];
+    (function rec(a, max) { if (a.length === g.n) { list.push(a.slice()); return; } for (let h = max; h >= 0; h--) { a.push(h); rec(a, h); a.pop(); } })([], top);
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    list.sort((a, b) => sum(a) - sum(b));
+    const idx = new Map(list.map((a, i) => [a.join(), i]));
+    const next = list.map(a => [0, 1, 2, 3, 4].map(d => {
+      if (!d) return null;
+      const out = new Set();
+      a.forEach((h, i) => { if (h > 0 && a[i + 1] !== h) { const b = a.slice(); b[i] = Math.max(0, h - d); b.sort((x, y) => y - x); out.add(idx.get(b.join())); } });
+      return [...out];
+    }));
+    return { list, next, alive: list.map(a => a.filter(h => h > 0).length), hp: list.map(sum), low: list.map(a => Math.min(99, ...a.filter(h => h > 0))), size: SIZE[g.type] };
+  });
+  let N = 1; const stride = groups.map(g => { const s = N; N *= g.list.length; return s; });
+  const at = (e, i) => Math.floor(e / stride[i]) % groups[i].list.length;
+  const mask = new Uint8Array(N);
+  for (let e = 0; e < N; e++) groups.forEach((g, i) => { if (g.alive[at(e, i)]) mask[e] |= 1 << i; });
+  const order = groups.map((g, i) => i).sort((a, b) => groups[b].size - groups[a].size);
+  const rift = side.g.reduce((m, g, i) => m | (g.c[4] > 0 ? 1 << i : 0), 0);
+  // A more damaged enemy is never better off, so drop options beaten by another. Not safe when two
+  // rift types share backfire by size, so keep everything there.
+  const safe = !(rift & (rift - 1));
+  const under = groups.map(g => { const n = g.list.length, u = new Uint8Array(n * n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) u[i * n + j] = g.list[i].every((h, k) => h <= g.list[j][k]) ? 1 : 0; return u; });
+  const beats = (x, y) => groups.every((g, k) => under[k][at(x, k) * g.list.length + at(y, k)]);
+  const prune = l => { if (!safe || l.length < 2) return l; const keep = []; for (const x of l.sort((p, q) => p - q)) if (!keep.some(k => beats(k, x))) keep.push(x); return keep; };
+  const memo = new Map(), rmemo = new Map();
+  // every state reachable by assigning these hits; a hit is damage*256 + bitmask of groups it can strike
+  function reach(e, codes, i = 0) {
+    if (i === codes.length || e === 0) return [e];
+    const key = e + ':' + codes.slice(i).join();
+    let r = memo.get(key); if (r) return r;
+    const d = codes[i] >> 8, m = codes[i] & 255, out = new Set(); let any = false;
+    groups.forEach((g, k) => {
+      if (!(m >> k & 1)) return;
+      const c = at(e, k); if (!g.alive[c]) return;
+      any = true;
+      for (const n of g.next[c][d]) for (const x of reach(e + (n - c) * stride[k], codes, i + 1)) out.add(x);
+    });
+    r = any ? prune([...out]) : reach(e, codes, i + 1);
+    memo.set(key, r); return r;
+  }
+  // rulebook order: destroy the largest ships possible, else most damage, largest first.
+  // Publisher clarification (Sampo Sikio, relayed on BGG): pile damage onto one ship, so ties go to the most damaged.
+  function byRule(e, codes, only = 255) {
+    const key = only + '/' + e + ':' + codes.join();
+    let b = rmemo.get(key); if (b !== undefined) return b;
+    const ord = order.filter(k => only >> k & 1);
+    const score = x => [...ord.map(k => groups[k].alive[at(x, k)]), ord.reduce((t, k) => t + groups[k].hp[at(x, k)], 0), ...ord.map(k => groups[k].hp[at(x, k)]), ...ord.map(k => groups[k].low[at(x, k)])];
+    let bs = null;
+    for (const x of reach(e, codes)) {
+      const s = score(x);
+      let better = !bs; if (bs) for (let i = 0; i < s.length; i++) if (s[i] !== bs[i]) { better = s[i] < bs[i]; break; }
+      if (better) { b = x; bs = s; }
+    }
+    rmemo.set(key, b); return b;
+  }
+  return { groups, N, at, mask, reach, byRule, rift };
+}
+
+// distribution of results for one ship type firing: [{p, codes, self}]
+function volley(g, kind, ships, enemy, mask, split) {
+  let dist = new Map([['|0', { p: 1, codes: [], self: 0 }]]);
+  const add = faces => {
+    const nd = new Map();
+    for (const o of dist.values()) for (const f of faces) {
+      const codes = f.codes.length ? o.codes.concat(f.codes).sort((a, b) => b - a) : o.codes, self = o.self + f.self;
+      const k = codes.join() + '|' + self, x = nd.get(k);
+      if (x) x.p += o.p * f.p; else nd.set(k, { p: o.p * f.p, codes, self });
+    }
+    dist = nd;
+  };
+  const merge = fs => { const m = new Map(); for (const f of fs) { const k = f.codes.join() + '|' + f.self, x = m.get(k); if (x) x.p += 1 / 6; else m.set(k, { ...f, p: 1 / 6 }); } return [...m.values()]; };
+  g[kind].forEach((n, w) => {
+    if (!n) return;
+    let faces;
+    if (w === 4) faces = RIFT.map(([d, s]) => ({ codes: d ? [d * 256 + mask] : [], self: s }));
+    else faces = [1, 2, 3, 4, 5, 6].map(f => {
+      let m = 0; enemy.forEach((e, i) => { if (mask >> i & 1 && hits(f, g.comp, e.shield)) m |= 1 << i; });
+      const d = w + 1;
+      return { codes: !m ? [] : split && kind === 'c' && w === 3 ? [256 + m, 256 + m, 256 + m, 256 + m] : [d * 256 + m], self: 0 };
+    });
+    faces = merge(faces);
+    for (let i = 0; i < n * ships; i++) add(faces);
+  });
+  return [...dist.values()];
+}
+
+function solve(att, def, budget = 15000) {
+  const sides = [att, def], B = sides.map(buildSide), { mis, can } = turnsOf(sides);
+  const turns = [...mis.map(t => ({ ...t, k: 'm' })), ...can.map(t => ({ ...t, k: 'c' }))], M = mis.length, C = can.length, T = turns.length + 1;
+  // slots: attacker wins, defender wins, all destroyed, stalemate, then P(at least i ships left) per type
+  const off = [[], []]; let K = 4;
+  sides.forEach((s, si) => s.g.forEach(g => { off[si].push(K); K += g.n; }));
+  const A = B[0].N, D = B[1].N;
+  if (A * D * T * K > 3e7) return null;
+  const V = new Float32Array(A * D * T * K), t0 = Date.now(), cache = new Map();
+  const val = p => V[p] - V[p + 1] - V[p + 3];
+  const b = turns.map(() => new Float64Array(K)), miss = new Float64Array(T), x = new Float64Array(K);
+  const left = (a, d, out) => B.forEach((S, si) => S.groups.forEach((g, i) => { const n = g.alive[S.at(si ? d : a, i)]; for (let j = 0; j < n; j++) out[off[si][i] + j] = 1; }));
+  const term = new Float64Array(K);
+  for (let a = 0; a < A; a++) for (let d = 0; d < D; d++) {
+    const base = (a * D + d) * T * K;
+    if (!a || !d) {
+      term.fill(0); term[!a && !d ? 2 : !a ? 1 : 0] = 1; left(a, d, term);
+      for (let t = 0; t < T; t++) V.set(term, base + t * K);
+      continue;
+    }
+    if (Date.now() - t0 > budget) return null;
+    for (let t = 0; t < turns.length; t++) {
+      const { s, g, k } = turns[t], me = B[s], en = B[1 - s], my = s ? d : a, their = s ? a : d, nt = t < M - 1 ? t + 1 : t === M - 1 ? M : M + (t - M + 1) % C;
+      b[t].fill(0); miss[t] = 1;
+      const n = me.groups[g].alive[me.at(my, g)]; if (!n) continue;
+      const ck = t + ',' + n + ',' + en.mask[their];
+      let outs = cache.get(ck);
+      if (!outs) cache.set(ck, outs = volley(sides[s].g[g], k, n, sides[1 - s].g, en.mask[their], sides[s].split)), outs.aim = new Map(), outs.own = new Map();
+      miss[t] = 0;
+      let aim = outs.aim.get(their), own = outs.own.get(my);
+      if (!aim) outs.aim.set(their, aim = outs.map(o => !o.codes.length ? [their] : sides[s].aim === 'rule' ? [en.byRule(their, o.codes)] : en.reach(their, o.codes)));
+      if (!own) outs.own.set(my, own = outs.map(o => { if (!o.self) return [my]; const sc = Array(o.self).fill(256 + me.rift); return sides[s].free ? me.reach(my, sc) : [me.byRule(my, sc, me.rift)]; }));
+      for (let q = 0; q < outs.length; q++) {
+        const o = outs[q], mine = own[q], theirs = aim[q];
+        if (!o.codes.length && !o.self) { miss[t] = o.p; continue; }
+        let best = -Infinity, bp = 0;
+        for (const m of mine) for (const e of theirs) {
+          const p = ((s ? e : m) * D + (s ? m : e)) * T * K + nt * K, v = s ? -val(p) : val(p);
+          if (v > best) { best = v; bp = p; }
+        }
+        for (let i = 0; i < K; i++) b[t][i] += o.p * V[bp + i];
+      }
+    }
+    // cannon rounds repeat until something is hit
+    x.fill(0); let pr = 1;
+    for (let t = M; t < M + C; t++) { for (let i = 0; i < K; i++) x[i] += pr * b[t][i]; pr *= miss[t]; }
+    if (pr > 1 - 1e-12) { x.fill(0); x[3] = 1; left(a, d, x); } else for (let i = 0; i < K; i++) x[i] /= 1 - pr;
+    const start = x.slice();
+    V.set(start, base + (M + C) * K); if (C) V.set(start, base + M * K);
+    for (let t = M + C - 1; t > M; t--) { for (let i = 0; i < K; i++) x[i] = b[t][i] + miss[t] * x[i]; V.set(x, base + t * K); }
+    x.set(start);
+    for (let t = M - 1; t >= 0; t--) { for (let i = 0; i < K; i++) x[i] = b[t][i] + miss[t] * x[i]; V.set(x, base + t * K); }
+  }
+  const r = V.slice(((A - 1) * D + D - 1) * T * K, ((A - 1) * D + D - 1) * T * K + K);
+  return pack(r, sides, off, true);
+}
+const pack = (r, sides, off, exact) => ({ exact, a: r[0], d: r[1], both: r[2], stale: r[3], left: sides.map((s, si) => s.g.map((g, i) => Array.from(r.slice(off[si][i], off[si][i] + g.n)))) });
+
+// Fallback: roll the battle many times. Players aim at the most firepower per point of damage; NPCs largest-first.
+function simulate(att, def, runs = 40000) {
+  const sides = [att, def], { mis, can } = turnsOf(sides), off = [[], []]; let K = 4;
+  sides.forEach((s, si) => s.g.forEach(g => { off[si].push(K); K += g.n; }));
+  const r = new Float64Array(K), die = () => 1 + Math.floor(Math.random() * 6);
+  const power = sides.map((s, si) => s.g.map(g => {
+    const en = sides[1 - si].g, p = en.reduce((t, e) => t + [1, 2, 3, 4, 5, 6].filter(f => hits(f, g.comp, e.shield)).length / 6, 0) / en.length;
+    return g.c.reduce((t, n, w) => t + n * (w === 4 ? 1 : (w + 1) * p), 0);
+  }));
+  const assign = (ships, dice, pw) => {
+    dice.sort((p, q) => q.d - p.d);
+    const live = ships.filter(s => s.hp > 0).sort((p, q) => pw ? pw[q.g] / q.hp - pw[p.g] / p.hp || p.hp - q.hp : q.size - p.size || p.hp - q.hp);
+    for (const s of live) {
+      const can = dice.filter(x => x.m >> s.g & 1).slice(-12);
+      // cheapest set of hits that destroys this ship
+      let bs = 1e9, bm = 0;
+      for (let m = 1; m < 1 << can.length; m++) { let t = 0, c = 0; for (let i = 0; i < can.length; i++) if (m >> i & 1) { t += can[i].d; c++; } if (t >= s.hp && t * 20 + c < bs) { bs = t * 20 + c; bm = m; } }
+      if (bm) { s.hp = 0; const use = can.filter((x, i) => bm >> i & 1); dice = dice.filter(x => !use.includes(x)); }
+    }
+    for (const x of dice) { const s = live.find(s => s.hp > 0 && x.m >> s.g & 1); if (s) s.hp = Math.max(0, s.hp - x.d); }
+  };
+  for (let q = 0; q < runs; q++) {
+    const F = sides.map(s => s.g.flatMap((g, i) => Array.from({ length: g.n }, () => ({ g: i, hp: g.hull + 1, size: SIZE[g.type] }))));
+    const up = s => F[s].some(x => x.hp > 0);
+    const fire = (t, k) => {
+      const g = sides[t.s].g[t.g], n = F[t.s].filter(x => x.g === t.g && x.hp > 0).length, en = sides[1 - t.s].g; if (!n || !up(1 - t.s)) return;
+      const dice = []; let self = 0;
+      g[k].forEach((c, w) => { for (let i = 0; i < c * n; i++) {
+        const f = die();
+        if (w === 4) { const [d, s] = RIFT[f - 1]; if (d) dice.push({ d, m: 255 }); self += s; continue; }
+        let m = 0; en.forEach((e, j) => { if (hits(f, g.comp, e.shield)) m |= 1 << j; });
+        if (m) for (let z = 0; z < (sides[t.s].split && k === 'c' && w === 3 ? 4 : 1); z++) dice.push({ d: sides[t.s].split && k === 'c' && w === 3 ? 1 : w + 1, m });
+      } });
+      assign(F[1 - t.s], dice, sides[t.s].aim === 'best' && power[1 - t.s]);
+      if (self) assign(F[t.s].filter(x => sides[t.s].g[x.g].c[4] > 0), Array.from({ length: self }, () => ({ d: 1, m: 255 })));
+    };
+    mis.forEach(t => fire(t, 'm'));
+    const armed = () => can.some(t => F[t.s].some(x => x.g === t.g && x.hp > 0));
+    while (up(0) && up(1) && armed()) for (const t of can) { fire(t, 'c'); if (!up(0) || !up(1)) break; }
+    r[up(0) ? up(1) ? 3 : 0 : up(1) ? 1 : 2]++;
+    sides.forEach((s, si) => s.g.forEach((g, i) => { const n = F[si].filter(x => x.g === i && x.hp > 0).length; for (let j = 0; j < n; j++) r[off[si][i] + j]++; }));
+  }
+  return pack(r.map(v => v / runs), sides, off, false);
+}
+
+</script>
+<script>{
+const $=i=>document.getElementById(i),KEY='rift-battle-v1';
+const TY={int:['Interceptor',8],cru:['Cruiser',4],dre:['Dreadnought',2],sba:['Starbase',4],npc:['NPC',4]};
+const ST=[['n','Ships'],['init','Initiative'],['hull','Hull'],['comp','Computer'],['shield','Shield']];
+const W=[['Yellow','1','#f5c518'],['Orange','2','#f07d1a'],['Blue','3','#2f7de0'],['Red','4','#d92b2b'],['Rift','','#a24dff']];
+const g=(type,n,init,hull,comp,shield,c,m)=>({type,n,init,hull,comp,shield,c:[0,1,2,3,4].map(i=>c[i]||0),m:[0,1,2,3].map(i=>(m||[])[i]||0)});
+const BASE={int:()=>g('int',1,3,0,0,0,[1]),cru:()=>g('cru',1,2,1,1,0,[1]),dre:()=>g('dre',1,1,2,1,0,[2]),sba:()=>g('sba',1,4,2,1,0,[1])};
+const NPC=[['Ancient, 2 yellow',2,1,1,0,[2]],['Ancient, 1 orange',1,2,1,0,[0,1]],['Ancient, 1 yellow',3,1,2,0,[1]],['Guardian, 3 yellow',3,2,2,0,[3]],['Guardian, red and missiles',1,3,1,0,[0,0,0,1],[0,2]],['Guardian, 2 orange',2,3,1,1,[0,2]],['GCDS, 4 yellow',0,7,2,0,[4]],['GCDS, red and missiles',2,3,2,0,[0,0,0,1],[4]],['GCDS, 2 orange',3,4,2,2,[0,2]]];
+const example=()=>({a:{aim:'best',split:false,g:[g('int',2,3,0,0,0,[0,0,0,0,1]),g('dre',1,1,3,0,0,[0,0,0,0,2])]},d:{aim:'best',split:false,g:[g('cru',2,2,2,1,1,[1,1])]}});
+let S=example(),past=[],open={},timer,wk,run=0,wait;
+const art={int:['0 0 40 44','M20 2 28 26 38 40 20 33 2 40 12 26Z'],cru:['0 0 48 44','M24 1 31 14 31 24 46 32 46 39 30 36 24 43 18 36 2 39 2 32 17 24 17 14Z'],dre:['0 0 60 44','M30 0 38 10 38 18 54 22 59 38 44 34 38 42 30 37 22 42 16 34 1 38 6 22 22 18 22 10Z'],sba:['0 0 44 44','M22 1 28 12 40 9 35 20 43 28 31 30 28 43 22 34 16 43 13 30 1 28 9 20 4 9 16 12Z'],npc:['0 0 50 44','M25 3C40 3 48 15 49 29L39 24 36 40 29 30 25 43 21 30 14 40 11 24 1 29C2 15 10 3 25 3Z']};
+const svg=(t,o=1)=>`<svg viewBox="${art[t][0]}" aria-hidden="true"><path d="${art[t][1]}" fill="currentColor" fill-opacity="${.12+.88*o}" stroke="currentColor" stroke-width="1.2"/></svg>`;
+const clean=x=>{try{const q=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||0)),sd=s=>{const l=s.g.filter(h=>TY[h.type]).slice(0,4).map(h=>({...g(h.type,q(h.n,1,TY[h.type][1]),q(h.init,0,15),q(h.hull,0,15),q(h.comp,0,12),q(h.shield,0,12),[0,1,2,3,4].map(i=>q(h.c[i],0,8)),[0,1,2,3].map(i=>q(h.m[i],0,8))),...(h.npc>=0&&NPC[h.npc]?{npc:q(h.npc,0,8)}:{})}));return{aim:s.aim==='rule'?'rule':'best',split:!!s.split,g:l}};return{a:sd(x.a),d:sd(x.d)}}catch{return null}};
+const pct=v=>{const x=v*100;return x>0&&x<.1?'<0.1%':x<100&&x>99.9?'>99.9%':x.toFixed(1)+'%'};
+const isN=()=>S.d.g.some(x=>x.type==='npc');
+
+function stepper(s,i,f,k,label,die){
+  const o=S[s].g[i],v=k===''?o[f]:o[f][k],id=[s,i,f,k].join('-'),arr=k!=='';
+  const max=f==='n'?TY[o.type][1]:arr?8:f==='init'||f==='hull'?15:12,min=f==='n'?1:0;
+  return `<div class="st${arr&&v?' on':''}"><span>${die?`<i class="die" style="background:${die}"></i>`:''}${label}</span><div><button id="${id}-m" data-k="${id}" data-d="-1" aria-label="Less ${label}" ${v<=min?'disabled':''}>−</button><output>${v}</output><button id="${id}-p" data-k="${id}" data-d="1" aria-label="More ${label}" ${v>=max?'disabled':''}>+</button></div></div>`;
+}
+function side(s){
+  const X=S[s],nm=s==='a'?'Attacker':'Defender',npc=X.g.some(x=>x.type==='npc');
+  const add=['int','cru','dre',...(s==='d'?['sba']:[])].filter(t=>!X.g.some(x=>x.type===t));
+  $('s'+s).innerHTML=`<h2>${nm}</h2><div class="row">${add.map(t=>`<button id="add-${s}-${t}" data-add="${s},${t}">Add ${TY[t][0].toLowerCase()}</button>`).join('')}${s==='d'?`<select id="npc" aria-label="Fight an NPC"><option value="">Fight an NPC…</option>${NPC.map((n,i)=>`<option value="${i}">${n[0]}</option>`).join('')}</select>`:''}</div>
+  ${X.g.length?'':'<p style="padding-top:20px">No ships yet. Add one to start.</p>'}
+  ${X.g.map((h,i)=>`<article class="ship"><header>${svg(h.type)}<h3>${h.npc>=0?NPC[h.npc][0]:TY[h.type][0]}</h3><button id="del-${s}-${i}" data-del="${s},${i}">Remove</button></header>
+   <div class="grid">${ST.map(([f,l])=>stepper(s,i,f,'',l)).join('')}</div>
+   <p style="font-weight:600;margin-top:14px">Cannon dice per ship</p><div class="grid" style="margin-top:6px">${W.map((w,k)=>stepper(s,i,'c',k,w[0]+(w[1]?`, ${w[1]} dmg`:' die'),w[2])).join('')}</div>
+   <details data-o="${s}${h.type}" ${open[s+h.type]||h.m.some(x=>x)?'open':''}><summary>Missile dice per ship</summary><div class="grid" style="margin-top:0">${W.slice(0,4).map((w,k)=>stepper(s,i,'m',k,`${w[0]}, ${w[1]} dmg`,w[2])).join('')}</div></details></article>`).join('')}
+  ${X.g.length?`<div style="margin-top:12px"><label class="ck"><input type="checkbox" id="aim-${s}" data-aim="${s}" ${X.aim==='rule'?'checked':''}> Aims like an NPC (largest ship first)</label>${npc?'':`<label class="ck"><input type="checkbox" id="spl-${s}" data-spl="${s}" ${X.split?'checked':''}> Has Antimatter Splitter</label>`}</div>`:''}`;
+}
+function draw(){
+  const f=document.activeElement?.id;side('a');side('d');
+  $('undo').disabled=!past.length;$('swap').disabled=isN()||S.d.g.some(x=>x.type==='sba');
+  if(f){const e=$(f);if(e&&!e.disabled)e.focus({preventScroll:true});}
+}
+function change(fn){past.push(JSON.stringify(S));if(past.length>60)past.shift();fn();after();}
+function after(){draw();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}window.claude?.hot?.snapshot?.(()=>S);clearTimeout(timer);timer=setTimeout(calc,200);}
+
+function show(r){
+  const both=r.both>5e-5?`Everyone is destroyed in ${pct(r.both)} of battles. `:'',st=r.stale>5e-5?`Stalemate in ${pct(r.stale)}: nobody has a working cannon, so the attacker must retreat. `:'';
+  $('pa').textContent=pct(r.a);$('pd').textContent=pct(r.d);
+  $('seg').innerHTML=[[r.a,'--a'],[r.both,'--rift'],[r.stale,'--line'],[r.d,'--d']].map(([v,c])=>`<i style="width:${v*100}%;background:var(${c})"></i>`).join('');
+  $('say').textContent=both+st+(r.exact?'Exact odds.':'Estimate from 40,000 dice-rolled battles, typically within about 3 points. This fight is too big to solve exactly here.');
+  ['a','d'].forEach((s,si)=>$('l'+s).innerHTML=S[s].g.map((h,i)=>r.left[si][i].map((p,j)=>`<div class="sh" style="color:var(--${s})">${svg(h.type,p)}<span style="color:#fff">${pct(p).replace(/\.\d%/,'%')}</span></div>`).join('')).join(''));
+}
+function worth(rows,base){
+  const R=s=>S[s].g.reduce((n,x)=>n+(x.c[4]?1:0),0),two=['a','d'].filter(s=>R(s)>1);
+  $('wn').textContent=!base.exact?'Only available when the battle can be solved exactly.':rows.length?'Each side’s win chance as set up now, and how it changes if one decision is made differently.'+(two.length?' Free backfire isn’t legal; it shows what the rule costs you.':''):'Nothing to compare here. Choices matter once there are several ship types or targets to pick between.';
+  $('wb').innerHTML=rows.map(r=>`<div class="br"><p>${r.l}</p><div><i style="width:${r.v*100}%;background:var(${r.c})"></i></div><b>${pct(r.v)}</b></div>`).join('');
+}
+function calc(){
+  const id=++run;wk?.terminate();wk=null;clearTimeout(wait);
+  if(!S.a.g.length||!S.d.g.length){$('pa').textContent=$('pd').textContent='–';$('seg').innerHTML=$('la').innerHTML=$('ld').innerHTML=$('wb').innerHTML='';$('wn').textContent='';$('say').textContent='Add at least one ship to each side.';return;}
+  wait=setTimeout(()=>{if(id===run)$('say').textContent='Working out every outcome…'},400);
+  const got=m=>{if(id!==run)return;clearTimeout(wait);if(m.r){show(m.r);if(!m.more){$('wb').innerHTML='';$('wn').textContent='Comparing choices…';}else $('say').textContent='Quick estimate for now; working out the exact odds…';}if(m.rows)worth(m.rows,m.base);};
+  const job=JSON.parse(JSON.stringify([S.a,S.d]));
+  try{
+    wk=new Worker(URL.createObjectURL(new Blob([$('eng').textContent,';const work=',work.toString(),';onmessage=e=>work(e.data,postMessage)'],{type:'text/javascript'})));
+    wk.onmessage=e=>got(e.data);wk.onerror=()=>{wk=null;setTimeout(()=>id===run&&work(job,got),0)};wk.postMessage(job);
+  }catch{setTimeout(()=>id===run&&work(job,got),0);}
+}
+function work([a,d],post){
+  const states=[a,d].reduce((p,s)=>p*s.g.reduce((q,g)=>{let c=1;for(let i=1;i<=g.n;i++)c=c*(g.hull+1+i)/i;return q*c},1),1);
+  if(states>15000)post({r:simulate(a,d,6000),more:1});
+  const base=solve(a,d,25000);
+  if(!base){const r=simulate(a,d);post({r});post({rows:[],base:r});return;}
+  post({r:base});
+  const rows=[],S=[a,d];
+  S.forEach((s,i)=>{
+    const nm=i?'Defender':'Attacker',k=i?'d':'a',c=i?'--d':'--a',alt=[],go=o=>solve(...S.map((x,j)=>j===i?{...x,...o}:x),8000),npc=s.g[0].type==='npc';
+    if(!npc){const r=go({aim:s.aim==='rule'?'best':'rule'});if(r&&Math.abs(r[k]-base[k])>5e-4)alt.push({l:`${nm}, if they aimed ${s.aim==='rule'?'as well as possible':'at the largest ship first'}`,v:r[k],c});}
+    if(s.g.filter(g=>g.c[4]).length>1||s.g.some(g=>g.c[4]&&g.n>1&&g.hull)){const r=go({free:true});if(r&&Math.abs(r[k]-base[k])>5e-4)alt.push({l:`${nm}, if they could place backfire freely`,v:r[k],c:'--rift'});}
+    if(alt.length)rows.push({l:`<b style="text-align:left">${nm}, as set up</b>`,v:base[k],c},...alt);
+  });
+  post({rows,base});
+}
+addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(D.k)change(()=>{const[s,i,f,k]=D.k.split('-'),o=S[s].g[i];if(k==='')o[f]+=+D.d;else o[f][k]+=+D.d;});
+  else if(D.add)change(()=>{const[s,t]=D.add.split(',');if(S[s].g.some(x=>x.type==='npc'))S[s]={aim:'best',split:false,g:[]};S[s].g.push(BASE[t]());});
+  else if(D.del)change(()=>{const[s,i]=D.del.split(',');const was=S[s].g.splice(i,1)[0];if(was.type==='npc')S[s].aim='best';});
+  else if(b.id==='undo'&&past.length){S=JSON.parse(past.pop());after();}
+  else if(b.id==='swap')change(()=>{S={a:S.d,d:S.a};});
+  else if(b.id==='reset')change(()=>{S=example();});
+});
+addEventListener('change',e=>{const t=e.target;
+  if(t.id==='npc'&&t.value!=='')change(()=>{const i=+t.value,n=NPC[i];S.d={aim:'rule',split:false,g:[{...g('npc',1,...n.slice(1)),npc:i}]};});
+  else if(t.dataset.aim)change(()=>{S[t.dataset.aim].aim=t.checked?'rule':'best';});
+  else if(t.dataset.spl)change(()=>{S[t.dataset.spl].split=t.checked;});
+});
+addEventListener('toggle',e=>{const o=e.target.dataset?.o;if(o)open[o]=e.target.open;},true);
+const boot=d=>{let s=d&&d.a?clean(d):null;if(!s)try{s=clean(JSON.parse(localStorage.getItem(KEY)))}catch{}if(s)S=s;draw();calc();};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}</script></body></html>
